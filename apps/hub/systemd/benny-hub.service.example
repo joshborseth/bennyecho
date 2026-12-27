@@ -1,0 +1,21 @@
+# Example only. Nothing installs this for you.
+#   mkdir -p ~/.config/systemd/user
+#   cp systemd/benny-hub.service.example ~/.config/systemd/user/benny-hub.service
+#   (edit the folder if the repo lives elsewhere, and the path to bun: which bun)
+#   systemctl --user daemon-reload && systemctl --user enable --now benny-hub
+[Unit]
+Description=Benny's brain
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+# Settings come from .env in this folder.
+WorkingDirectory=%h/benny/apps/hub
+ExecStart=%h/.bun/bin/bun src/index.ts
+Restart=on-failure
+RestartSec=3
+MemoryMax=1G
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target
