@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">Benny OS</string>
+    <string name="settings">Benny settings</string>
+    <string name="become_home">Use Benny as the home app</string>
+    <string name="change_home">Switch to another home app</string>
+    <string name="old_webview">Benny needs a newer Android System WebView than the one installed here.</string>
+</resources>

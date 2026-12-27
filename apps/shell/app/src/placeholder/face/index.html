@@ -1,0 +1,47 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Benny (placeholder)</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #fffaf3; color: #3b2f2a; font: 28px system-ui; overflow: hidden; }
+  body { display: grid; place-content: center; justify-items: center; gap: 28px; }
+  #cat { width: 260px; height: 220px; border-radius: 45%; background: #e08a5b; box-shadow: -80px -70px 0 -70px #e08a5b, 80px -70px 0 -70px #e08a5b; will-change: transform; }
+  #bar { width: 420px; height: 18px; border-radius: 9px; background: #efe3d4; overflow: hidden; }
+  #bar i { display: block; height: 100%; width: 0; background: #b8a4d6; }
+  button { font: inherit; padding: 16px 28px; border: 0; border-radius: 24px; background: #efe3d4; color: inherit; }
+</style>
+<div id="cat"></div>
+<div id="say">Build apps/face to see the real Benny</div>
+<div id="bar"><i></i></div>
+<div><button id="tap">Listen</button> <button id="mute">Mute</button> <button id="set">Settings</button></div>
+<script>
+  // Shows that every part of the bridge works. window.seen is what the tests read.
+  const device = window.BennyDevice, say = document.querySelector("#say"), bar = document.querySelector("#bar i"), cat = document.querySelector("#cat");
+  const seen = (window.seen = { events: [], chunks: 0, bytes: 0, hash: 0, odd: 0 });
+  addEventListener("benny-device", ({ detail }) => {
+    if (detail.type === "audio") {
+      seen.chunks++;
+      seen.bytes += detail.pcm.byteLength;
+      if (detail.pcm.byteLength !== 1280) seen.odd++;
+      for (const v of new Int16Array(detail.pcm)) seen.hash = (Math.imul(seen.hash, 31) + v) | 0;
+    } else if (detail.type === "level") {
+      seen.levels = (seen.levels ?? 0) + 1;
+      seen.loudest = Math.max(seen.loudest ?? 0, detail.value);
+      bar.style.width = detail.value * 100 + "%";
+    } else {
+      seen.events.push({ ...detail, at: Math.round(performance.now()) });
+      if (detail.type === "wake") say.textContent = "Yes?";
+      if (detail.type === "listening") say.textContent = detail.on ? "Listening" : "Thinking";
+      if (detail.type === "words") say.textContent = "“" + detail.text + "”";
+      if (detail.type === "volume") say.textContent = "Volume " + Math.round(detail.value * 100) + "%";
+      if (detail.type === "muted") say.textContent = detail.on ? "Muted" : "Not muted";
+    }
+  });
+  document.querySelector("#tap").onclick = () => device?.startListening();
+  document.querySelector("#mute").onclick = () => device?.setMuted(!device.muted);
+  document.querySelector("#set").onclick = () => device?.openSettings();
+  (function draw(t) {
+    cat.style.transform = `translateY(${Math.sin(t / 700) * 8}px)`;
+    requestAnimationFrame(draw);
+  })(0);
+</script>
