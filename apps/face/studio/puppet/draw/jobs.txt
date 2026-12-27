@@ -1,0 +1,11 @@
+shut|91|512x640|shut|golden
+open|92|512x640|open|golden
+happy|93|512x640|happy|golden
+oh|94|512x640|oh|golden
+wide|95|512x640|wide|golden
+paw|96|512x640|paw|golden
+lie|111|640x512|lie|golden
+curl|112|640x512|curl|golden
+walk|113|640x512|walk|golden
+stretch|115|640x512|stretch|golden
+stand141|141|640x512|stand|walk
