@@ -1,0 +1,24 @@
+# Example only. Nothing installs this for you.
+#   mkdir -p ~/.config/systemd/user
+#   cp systemd/benny-voice.service.example ~/.config/systemd/user/benny-voice.service
+#   (edit WorkingDirectory if the folder lives elsewhere)
+#   systemctl --user daemon-reload && systemctl --user enable --now benny-voice
+[Unit]
+Description=Benny's voice and ears
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+WorkingDirectory=%h/benny/apps/voice
+ExecStart=%h/benny/apps/voice/.venv/bin/python -m benny_voice
+Environment=BENNY_VOICE_HOST=127.0.0.1
+Environment=BENNY_VOICE_PORT=5211
+Restart=on-failure
+RestartSec=3
+MemoryMax=6G
+# Someone is waiting for an answer, so go ahead of other user services when the CPU is full.
+CPUWeight=1000
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target
