@@ -1,0 +1,13 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=1280"><title>video test</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #000 }
+  canvas { position: fixed; inset: 0; width: 1280px; height: 800px }
+  #ui { position: fixed; inset: 0; font: 500 22px sans-serif; color: #fff; display: none }
+  body.tiles #ui, body.blur #ui { display: block }
+  .tile { position: absolute; width: 180px; height: 130px; border-radius: 28px; background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.22); box-sizing: border-box; padding: 18px }
+  #panel { position: absolute; right: 0; top: 40px; width: 460px; height: 720px; border-radius: 36px 0 0 36px; background: rgba(20,24,40,.55); padding: 30px; box-sizing: border-box; will-change: transform; animation: slide 2.4s ease-in-out infinite alternate }
+  @keyframes slide { from { transform: translateX(460px) } to { transform: none } }
+  body.still #panel { animation: none; transform: translateX(460px) }
+  body.blur .tile, body.blur #panel { backdrop-filter: blur(18px) }
+</style>
+<body><div id="ui"></div><script src="test.js"></script>

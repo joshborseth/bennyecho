@@ -1,0 +1,25 @@
+node_modules/
+dist/
+build/
+.gradle/
+.kotlin/
+.venv/
+__pycache__/
+local.properties
+*.apk
+*.log
+.env
+.env.*
+!.env.example
+.DS_Store
+/shots/
+/models/
+# Pictures of the real Benny, and anything made from them. They stay on Josh's own machines.
+/apps/face/public/benny*/
+/apps/face/studio/puppet/art/
+/apps/face/studio/puppet/work/
+/apps/face/studio/**/*.png
+/apps/face/studio/**/*.jpg
+/apps/face/studio/**/*.np[yz]
+/apps/face/studio/**/*.mp4
+/apps/face/studio/**/*.blend
