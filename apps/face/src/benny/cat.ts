@@ -1,112 +1,96 @@
-/** Draws Benny: takes the next picture of his clips, cuts him out with his outline, and puts him where he is walking. */
+/** Benny on the page. Every picture is made at the moment it is shown: where he is, which pose, what his face does, and then his drawing is bent to fit. */
 import type { Mood } from "../../../../packages/protocol/src/index";
-import { loadClips, Reel } from "./film";
-import type { Benny, BennyOptions } from "./index";
-import { FLOOR, Roamer, type Room, sizeAt, type Spot, type Step } from "./roam";
+import { Actor, toneOf } from "./actor";
+import type { GoldInfo } from "./gold";
+import type { Benny, BennyOptions, Voice } from "./index";
+import { PACE } from "./keys";
+import { Pack, Painter } from "./paint";
+import { Puppet } from "./puppet";
+import { Roamer, type Room, sizeAt, type Spot } from "./roam";
+import { Reader } from "./reader";
+import { clamp, mix, Spring } from "./spring";
+import { imagine } from "./voice";
 
-const VERTEX = `#version 300 es
-in vec2 a; out vec2 u; void main() { u = vec2(a.x * .5 + .5, .5 - a.y * .5); gl_Position = vec4(a, 0, 1); }`;
-/** Left half: colour. Right half: his outline. `old` is the picture before a cut, which fades out. */
-const FRAGMENT = `#version 300 es
-precision mediump float; in vec2 u; out vec4 c; uniform sampler2D now, old; uniform float fade, night;
-vec4 cat(sampler2D t) { vec2 p = vec2(clamp(u.x, .001, .999) * .5, u.y); float a = smoothstep(.02, .97, texture(t, p + vec2(.5, 0.)).g); return vec4(texture(t, p).rgb * a, a); }
-void main() { vec4 q = cat(now); if (fade < 1.) q = mix(cat(old), q, fade); c = vec4(q.rgb * mix(vec3(1.), vec3(.50, .52, .62), night), q.a); }`;
-const FADE = 170, START: Spot = { x: 900, y: 770, s: sizeAt(770) };
+/** Size 1 on the stage is this many pixels for each pixel of the golden drawing. */
+const UNIT = 0.81, START: Spot = { x: 872, y: 772, s: sizeAt(772) }, DOOR: Spot = { x: 1480, y: 772, s: sizeAt(772) }, BED: Spot = { x: 850, y: 772, s: sizeAt(772) };
+const NIGHT = [0.5, 0.52, 0.62] as const;
+
+/** Benny without a page around him: `step` lives a moment, `draw` paints it. Films and tests use this too. */
+export class Cat {
+  readonly actor: Actor; readonly roam: Roamer; readonly puppet: Puppet;
+  night = 0;
+  private time = 0; private mood: Mood = "idle"; private close = new Spring(0, 0.55, 1); private at: Spot; private level = 0; private asleep = 0;
+
+  constructor(readonly paint: Painter, pack: Pack<GoldInfo>, start: Spot = START, random: () => number = Math.random) {
+    this.actor = new Actor(random); this.roam = new Roamer((PACE * pack.info.keys.walk.size) * UNIT, start, random); this.puppet = new Puppet(paint, pack, this.actor.pose); this.at = start;
+    // Every landing is felt: down, and a little back up.
+    this.roam.stance.onStart = (from, to) => { this.actor.brace(to === "wake" || from === "curl" || to === "curl" ? 0.25 : 0.8); };
+    this.roam.stance.onArrive = (_, last) => { if (last) this.actor.land(0.9); };
+  }
+  setMood(m: Mood) { this.mood = m; }
+  say(v: Voice) {
+    let track = v.track ?? imagine(v.text, v.samples ? v.samples.length / v.rate : undefined);
+    // A trill or a chirp stays behind closed lips.
+    if (v.cat && v.cat !== "meow") track = { ...track, open: track.open.map((x) => x * 0.3) };
+    this.actor.say({ track, tone: v.cat ? "meow" : toneOf(v.text), at: v.heard, last: v.last });
+  }
+  hear(level: number) { this.level = level; }
+
+  step(dt: number) {
+    const { actor, roam, puppet } = this, { stance } = roam, talk = this.mood !== "idle" && this.mood !== "sleepy"; this.time += dt;
+    roam.mood = this.mood; roam.music = Boolean(actor.music); roam.update(dt, !actor.busy);
+    // Asleep his eyes are shut, and they open when his head is up.
+    const b = stance.between, down = (s: string) => (s === "curl" ? 1 : 0), sunk = mix(down(b.from), down(b.to), b.u); this.asleep = sunk > 0.45 ? 1 : 0;
+    actor.mood = this.mood; actor.asleep = this.asleep; actor.hands = stance.is("sit") && !roam.moving; actor.heard += (clamp(this.level) - actor.heard) * Math.min(1, dt * 14);
+    actor.interest = roam.heading && !talk ? { yaw: 20 * roam.heading, pitch: 2 } : null;
+    if (this.mood !== "sleepy" && !roam.moving) actor.idleEars();
+    actor.update(dt); actor.pose.squash += roam.squash;
+    // While you talk with each other he comes a little closer.
+    this.close.goal = talk && !roam.moving ? 1 : 0; this.close.step(dt);
+    const c = this.close.x, p = roam.spot; this.at = { x: p.x, y: p.y + 12 * c, s: p.s * (1 + 0.11 * c) };
+    Object.assign(puppet, { phase: roam.phase, go: b.from.startsWith("walk") || b.to.startsWith("walk") ? 1 : 0, stretch: roam.stretch, lift: roam.lift });
+    puppet.update(b, { x: this.at.x, y: this.at.y - roam.lift, k: this.at.s * UNIT }, dt, this.time);
+  }
+  draw() { const n = this.night; this.paint.light = [mix(1, NIGHT[0], n), mix(1, NIGHT[1], n), mix(1, NIGHT[2], n)]; this.puppet.draw(); }
+  /** Is he at this point of the stage? */
+  covers(x: number, y: number) {
+    const k = this.at.s * UNIT, h = this.puppet.headAt(), tall = -h.y + 190, dx = (x - this.at.x - h.x * 0.45 * k) / (205 * k), dy = (y - this.at.y + (tall / 2) * k) / ((tall / 2) * 1.04 * k);
+    return dx * dx + dy * dy < 1;
+  }
+  /** Where on his head a finger is, -1 to 1. */
+  onHead(x: number, y: number) { const k = this.at.s * UNIT, h = this.puppet.headAt(); return { x: clamp((x - this.at.x - h.x * k) / (150 * k), -1, 1), y: clamp((y - this.at.y - h.y * k) / (150 * k), -1, 1) }; }
+}
 
 export async function openCat(canvas: HTMLCanvasElement, { still = false, beforeFrame }: BennyOptions): Promise<Benny> {
-  const film = "VideoDecoder" in window ? await loadClips("./benny/") : null, gl = film && canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false });
-  let mood: Mood = "idle", night = 0, fps = 0, spot = START, room: Room = FLOOR;
-  const loop = (draw: (t: number) => void) => { let last = 0; const f = (t: number) => { const dt = Math.min(0.05, Math.max(0.001, (t - last) / 1000)); last = t; fps += (1 / dt - fps) * 0.05; beforeFrame?.(dt); draw(t); requestAnimationFrame(f); }; requestAnimationFrame(f); };
-  if (!film || !gl) {
-    // His clips are not in this folder: the screen works without him.
-    canvas.hidden = true;
-    if (!still) loop(() => {});
-    return { get mood() { return mood; }, get fps() { return fps; }, setMood(m) { mood = m; }, setPurring() {}, setNight() {}, setRoom() {}, at: () => false, stir() {} };
-  }
-  const { info, chunks } = film, size = info.size;
-  canvas.width = canvas.height = size;
-  Object.assign(canvas.style, { width: `${size}px`, height: `${size}px`, transformOrigin: "0 0" });
-
-  const program = gl.createProgram()!;
-  for (const [kind, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]] as const) {
-    const shader = gl.createShader(kind)!;
-    gl.shaderSource(shader, source);
-    gl.compileShader(shader);
-    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(shader));
-    gl.attachShader(program, shader);
-  }
-  gl.bindAttribLocation(program, 0, "a");
-  gl.linkProgram(program);
-  gl.useProgram(program);
-  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-  gl.enableVertexAttribArray(0);
-  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-  const place = Object.fromEntries(["now", "old", "fade", "night"].map((n) => [n, gl.getUniformLocation(program, n)])), textures = [0, 1].map(() => {
-    const t = gl.createTexture()!;
-    gl.bindTexture(gl.TEXTURE_2D, t);
-    for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
-    return t;
-  });
-  gl.viewport(0, 0, size, size);
-
-  const query = new URLSearchParams(location.search), roamer = new Roamer(info.clips, info.unit, still || query.has("here") ? START : { x: 1560, y: 770, s: sizeAt(770) });
-  let live = 0, shownTurn = 0, cutAt = -1e9, due = 0, drawn = false;
-  const reel = new Reel<Step>(chunks, info, () => roamer.next());
+  const pack = await Pack.load<GoldInfo>("./benny/"); const reader = new Reader(); let mood: Mood = "idle", fps = 0, cat: Cat | null = null, paint: Painter | null = null;
+  if (pack) try { paint = new Painter(canvas); } catch { /* no WebGL: the screen works without him */ }
+  const query = new URLSearchParams(location.search), asleep = query.has("asleep"), here = still || asleep || query.has("here");
+  if (pack && paint) { cat = new Cat(paint, pack, here ? START : DOOR); pack.forget(); if (asleep) cat.roam.sleep(BED); } else canvas.hidden = true;
+  // The whole screen is his: he is painted where he is, at the size of the screen.
+  const fit = () => { const k = Math.min(devicePixelRatio || 1, 1920 / (innerWidth || 1280)), w = Math.round((innerWidth || 1280) * k), h = Math.round((innerHeight || 800) * k); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } };
+  Object.assign(canvas.style, { width: "100%", height: "100%" }); fit(); addEventListener("resize", fit);
+  const show = () => { if (cat) { paint!.begin(); cat.draw(); } };
   // He comes in from the right, so the first thing he does is walk to you.
-  if (!still && !query.has("here")) { roamer.travel(START); reel.cut(); }
-
-  const put = () => {
-    const k = (innerWidth || 1280) / 1280, s = spot.s * k;
-    canvas.style.transform = `translate3d(${(spot.x * k - info.feet[0] * s).toFixed(2)}px, ${(spot.y * k - info.feet[1] * s).toFixed(2)}px, 0) scale(${s.toFixed(4)})`;
-  };
-  const draw = (t: number) => {
-    reel.feed();
-    const fading = t - cutAt < FADE;
-    if (t >= due - 4 && reel.ready.length) {
-      const p = reel.ready.shift()!;
-      if (p.turn !== shownTurn) { shownTurn = p.turn; if (drawn) { live = 1 - live; cutAt = t; } }
-      gl.bindTexture(gl.TEXTURE_2D, textures[live]);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, p.frame);
-      p.frame.close();
-      drawn = true;
-      spot = p.clip.place(p.index);
-      put();
-      due = Math.max(due + 1000 / info.fps, t + 500 / info.fps);
-    } else if (!fading || !drawn) return;
-    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, textures[1 - live]);
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, textures[live]);
-    gl.uniform1i(place.now, 0);
-    gl.uniform1i(place.old, 1);
-    gl.uniform1f(place.fade, Math.min(1, (t - cutAt + 34) / FADE));
-    gl.uniform1f(place.night, night);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-  };
-  if (still) await new Promise<void>((done) => { const once = (t: number) => { draw(t); if (drawn) done(); else requestAnimationFrame(once); }; requestAnimationFrame(once); });
-  else loop(draw);
-
-  /** Something changed: do the new thing now if he is sitting or lying, or at the next step if he is walking. */
-  const react = () => { if (roamer.cuttable) reel.cut(); else roamer.halt(); };
+  if (cat && !here) cat.roam.travel(START);
+  if (still) { cat?.step(1 / 60); show(); }
+  else {
+    let last = 0;
+    const frame = (t: number) => { const dt = Math.min(0.05, Math.max(0.001, (t - last) / 1000)); last = t; fps += (1 / dt - fps) * 0.05; beforeFrame?.(dt); cat?.step(dt); show(); requestAnimationFrame(frame); };
+    requestAnimationFrame(frame);
+  }
+  const point = (x: number, y: number) => { const k = 1280 / (innerWidth || 1280); return [x * k, y * k] as const; };
   return {
     get mood() { return mood; }, get fps() { return fps; },
-    setMood(next) {
-      if (next === mood) return;
-      const was = mood;
-      mood = roamer.mood = next;
-      if (still || (next === "idle" && was === "sleepy")) return;
-      if (next !== "sleepy") react();
-    },
-    setPurring() {},
-    setNight(k) { night = k; },
-    setRoom(next) {
-      if (JSON.stringify(next) === JSON.stringify(room)) return;
-      room = roamer.room = next;
-      if (!still && !roamer.allowed(roamer.spot) && roamer.cuttable) reel.cut();
-    },
-    at(x, y) {
-      const k = (innerWidth || 1280) / 1280, dx = (x / k - spot.x) / (165 * spot.s), dy = (y / k - (spot.y - 215 * spot.s)) / (255 * spot.s);
-      return dx * dx + dy * dy < 1;
-    },
-    stir() { if (roamer.pose === "lie" && mood !== "sleepy") reel.cut(); },
+    setMood(next) { mood = next; cat?.setMood(next); },
+    setPurring(on) { if (cat) cat.actor.purring = on; },
+    // Nobody tells him the beat, so he takes a comfortable one.
+    setMusic(on) { if (cat) cat.actor.music = on ? 104 : 0; },
+    setNight(k) { if (cat) { cat.night = k; if (still) show(); } },
+    setRoom(next: Room) { if (cat) cat.roam.room = next; },
+    prepare: (samples, rate) => reader.read(samples, rate),
+    say(voice) { cat?.say(voice); }, hush() { cat?.actor.hush(); }, hear(level) { cat?.hear(level); },
+    at(x, y) { return cat?.covers(...point(x, y)) ?? false; },
+    stroke(at) { if (cat) cat.actor.touch = at ? cat.onHead(...point(at.x, at.y)) : null; },
+    stir() { cat?.actor.notice(); },
   };
 }

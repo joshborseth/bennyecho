@@ -1,46 +1,47 @@
-/** Plays his voice in order, tells his mouth how loud it is, and plays his cat sounds. */
+/** Plays his voice in order, hands every sound to him at the moment it starts so that he can perform it, and plays his cat sounds. */
 import type { CatSound } from "../../../packages/protocol/src/index";
+import type { Track, Voice } from "./benny";
 
-export interface SpeakerEvents { onSentence(text: string, first: boolean): void; onDone(turn: string): void; onPurr(on: boolean): void }
-interface Item { turn: string; text: string; last: boolean; sound: Promise<AudioBuffer | null> }
+export interface SpeakerEvents { onSentence(text: string, first: boolean): void; onDone(turn: string): void; onSound(samples: Float32Array, rate: number): Promise<Track>; onPurr(on: boolean): void; onVoice(voice: Voice): void; onHush(): void }
+interface Item { turn: string; text: string; last: boolean; sound: Promise<Sound | null> }
+/** A sound, and what his face will do with it. */
+interface Sound { buffer: AudioBuffer; track: Track | null }
+/** He would rather start on time than know every word: after this many milliseconds he starts anyway. */
+const STUDY = 300;
 
 export class Speaker {
   private context = new AudioContext();
   private voice = this.context.createGain();
-  private meter = this.context.createAnalyser();
-  private samples = new Uint8Array(512);
   private queue: Item[] = [];
   private current: { stop(): void } | null = null;
   private busy = false;
   private turn = "";
   private epoch = 0;
-  private pretend = 0;
-  private sounds = new Map<string, Promise<AudioBuffer | null>>();
+  private sounds = new Map<string, Promise<Sound | null>>();
   private purring: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
 
   constructor(private events: SpeakerEvents, private soundFiles: Record<CatSound, string[]>) {
-    this.meter.fftSize = 512;
-    this.voice.connect(this.meter);
-    this.meter.connect(this.context.destination);
+    this.voice.connect(this.context.destination);
   }
 
   get speaking() { return this.busy; }
   wake() { if (this.context.state === "suspended") void this.context.resume(); }
 
-  /** 0 to 1, for his mouth. */
-  level() {
-    if (this.pretend) return 0.3 + 0.35 * Math.abs(Math.sin(performance.now() / 95)) * Math.abs(Math.sin(performance.now() / 260));
-    if (!this.busy) return 0;
-    this.meter.getByteTimeDomainData(this.samples);
-    let sum = 0;
-    for (const s of this.samples) sum += ((s - 128) / 128) ** 2;
-    return Math.min(1, Math.sqrt(sum / this.samples.length) * 5.5);
-  }
+  /** How much of a sound that starts now has been heard. What the loudspeaker still holds back is not heard yet, so his lips wait for it. */
+  private clock() { const c = this.context, from = c.currentTime; return () => c.currentTime - from - (c.outputLatency || c.baseLatency || 0); }
 
   say(turn: string, text: string, last: boolean, audio: ArrayBuffer | null) {
     this.wake();
-    this.queue.push({ turn, text, last, sound: audio ? this.context.decodeAudioData(audio).catch(() => null) : Promise.resolve(null) });
+    this.queue.push({ turn, text, last, sound: audio ? this.study(audio) : Promise.resolve(null) });
     void this.next();
+  }
+
+  /** Decodes a sound and has it read, while something else may still be playing. */
+  private async study(audio: ArrayBuffer): Promise<Sound | null> {
+    try {
+      const buffer = await this.context.decodeAudioData(audio), late = new Promise<null>((r) => setTimeout(() => r(null), STUDY));
+      return { buffer, track: await Promise.race([this.events.onSound(buffer.getChannelData(0), buffer.sampleRate).catch(() => null), late]) };
+    } catch { return null; }
   }
 
   stop() {
@@ -49,7 +50,7 @@ export class Speaker {
     this.current?.stop();
     this.current = null;
     this.busy = false;
-    this.pretend = 0;
+    this.events.onHush();
   }
 
   private async next() {
@@ -63,23 +64,24 @@ export class Speaker {
     const done = () => {
       if (epoch !== this.epoch) return;
       this.busy = false;
-      this.pretend = 0;
       this.current = null;
+      if (!this.queue.length || !item.text) this.events.onHush();
       if (item.last) this.events.onDone(item.turn);
       void this.next();
     };
     if (sound) {
       const source = this.context.createBufferSource();
-      source.buffer = sound;
+      source.buffer = sound.buffer;
       source.connect(this.voice);
       // If the sound device stands still, "ended" never comes, and he would seem to talk for ever.
-      const late = setTimeout(() => { source.onended = null; done(); }, sound.duration * 1000 + 3000);
+      const late = setTimeout(() => { source.onended = null; done(); }, sound.buffer.duration * 1000 + 3000);
       source.onended = () => { clearTimeout(late); done(); };
       source.start();
+      this.events.onVoice({ samples: sound.buffer.getChannelData(0), rate: sound.buffer.sampleRate, track: sound.track, text: item.text, heard: this.clock(), last: item.last });
       this.current = { stop: () => { clearTimeout(late); source.onended = null; source.stop(); } };
     } else {
       // No sound for this one: leave the words up long enough to read.
-      this.pretend = item.text ? 1 : 0;
+      if (item.text) { const from = performance.now(); this.events.onVoice({ samples: null, rate: 0, text: item.text, heard: () => (performance.now() - from) / 1000, last: item.last }); }
       const timer = setTimeout(done, item.text ? 500 + item.text.length * 55 : 0);
       this.current = { stop: () => clearTimeout(timer) };
     }
@@ -88,7 +90,7 @@ export class Speaker {
   private load(url: string) {
     let sound = this.sounds.get(url);
     if (!sound) {
-      sound = fetch(url).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status))).then((b) => this.context.decodeAudioData(b)).catch(() => null);
+      sound = fetch(url).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status))).then((b) => this.study(b)).catch(() => null);
       this.sounds.set(url, sound);
     }
     return sound;
@@ -97,16 +99,16 @@ export class Speaker {
   async cat(sound: CatSound, seconds = 6) {
     this.wake();
     if (sound === "purr") return this.purr(seconds);
-    const files = this.soundFiles[sound], buffer = files.length ? await this.load(files[Math.floor(Math.random() * files.length)]) : null;
-    if (!buffer) return;
-    const source = this.context.createBufferSource();
+    const files = this.soundFiles[sound], heardAs = files.length ? await this.load(files[Math.floor(Math.random() * files.length)]) : null;
+    if (!heardAs) return;
+    const source = this.context.createBufferSource(), { buffer, track } = heardAs;
     source.buffer = buffer;
     source.playbackRate.value = 0.96 + Math.random() * 0.08;
     source.connect(this.voice);
     source.start();
     // His mouth follows the meow as well.
-    const wasBusy = this.busy;
-    if (!wasBusy) { this.busy = true; const epoch = this.epoch; source.onended = () => { if (epoch === this.epoch) { this.busy = false; void this.next(); } }; }
+    const wasBusy = this.busy, speed = source.playbackRate.value, heard = this.clock();
+    if (!wasBusy) { this.events.onVoice({ samples: buffer.getChannelData(0), rate: buffer.sampleRate, track, text: "", heard: () => heard() * speed, last: true, cat: sound }); this.busy = true; const epoch = this.epoch; source.onended = () => { if (epoch === this.epoch) { this.busy = false; this.events.onHush(); void this.next(); } }; }
   }
 
   /** Purr for a while. Asking again keeps it going. */
@@ -114,7 +116,7 @@ export class Speaker {
   private async purr(seconds: number) {
     this.purrUntil = Math.max(this.purrUntil, performance.now() + seconds * 1000);
     if (this.purring) return;
-    const file = this.soundFiles.purr[0], buffer = file ? await this.load(file) : null;
+    const file = this.soundFiles.purr[0], buffer = file ? (await this.load(file))?.buffer : null;
     if (this.purring) return;
     this.events.onPurr(true);
     const source = this.context.createBufferSource(), gain = this.context.createGain(), now = this.context.currentTime;

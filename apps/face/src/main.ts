@@ -36,6 +36,9 @@ const speaker = new Speaker({
   onSentence: (text) => ui.setSpeaking(text),
   onDone: (done) => { ui.setSpeaking(null); link?.send({ type: "say.done", turn: done }); },
   onPurr: (on) => { purring = on; benny.setPurring(on); },
+  onSound: (samples, rate) => benny.prepare(samples, rate),
+  onVoice: (voice) => benny.say(voice),
+  onHush: () => benny.hush(),
 }, { meow: soundsOf("meow"), chirp: soundsOf("chirp"), trill: soundsOf("trill"), purr: soundsOf("purr") });
 
 function onDevice(event: DeviceEvent) {
@@ -45,6 +48,7 @@ function onDevice(event: DeviceEvent) {
       if (life) { life.listening = event.on; life.stir(); }
       player?.hush(event.on || speaker.speaking);
       ui.setListening(event.on);
+      benny.hear(0);
       if (event.on) {
         speaker.stop();
         ui.setSpeaking(null);
@@ -53,7 +57,7 @@ function onDevice(event: DeviceEvent) {
       } else if (turn) link?.send({ type: "listen.end", turn });
       break;
     case "audio": link?.sendAudio(event.pcm); break;
-    case "level": ui.setListening(true, event.value); break;
+    case "level": ui.setListening(true, event.value); benny.hear(event.value); break;
     case "volume": ui.setVolume(event.value); break;
     case "muted": muted = event.on; ui.setMuted(muted); break;
   }
@@ -93,7 +97,7 @@ const link = device.hubUrl ? new HubLink(device.hubUrl, device.token, device.nam
     if (message.type === "welcome") { setOffset(message.utcOffset); player?.ready(); }
     if (message.type === "player") player?.play(message.play);
     if (message.type === "mood" && life) life.hubMood = message.mood;
-    if (message.type === "music" && life) life.music = Boolean(message.music?.playing);
+    if (message.type === "music") { const on = Boolean(message.music?.playing); if (life) life.music = on; benny.setMusic(on); }
     if (message.type === "sound") void speaker.cat(message.sound);
     if (message.type === "ask" || message.type === "problem") { life?.stir(); }
     ui.receive(message);
