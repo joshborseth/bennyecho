@@ -3,14 +3,12 @@
  * Usage: bun scripts/speed.ts [profile]. With "profile" it also lists where the time goes while he talks.
  */
 import { chromium } from "playwright-core";
-import { readdirSync } from "node:fs";
-import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
+import { chrome, drawing } from "./browser";
 
-const cache = `${homedir()}/.cache/ms-playwright`, exe = `${cache}/${readdirSync(cache).find((d) => d.startsWith("chromium_headless_shell"))}/chrome-headless-shell-linux64/chrome-headless-shell`;
 const s = await createServer({ root: fileURLToPath(new URL("..", import.meta.url)), logLevel: "error", server: { host: "127.0.0.1", port: 5461, hmr: false } }); await s.listen();
-const b = await chromium.launch({ executablePath: exe, args: ["--use-gl=angle", "--use-angle=gl-egl", "--ignore-gpu-blocklist"] });
+const b = await chromium.launch({ executablePath: chrome, args: drawing });
 const p = await b.newPage({ viewport: { width: 1280, height: 800 } }); p.on("pageerror", (e) => console.log(e.stack));
 await p.addInitScript(() => { const raf = requestAnimationFrame.bind(window), g = window as any; g.cost = []; window.requestAnimationFrame = (f) => raf((t) => { const a = performance.now(); f(t); g.cost.push(performance.now() - a); }); });
 const cdp = await p.context().newCDPSession(p); await p.goto(`${s.resolvedUrls!.local[0]}?here`); await p.waitForSelector("body[data-ready]", { state: "attached" });

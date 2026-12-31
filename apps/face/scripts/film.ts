@@ -3,21 +3,21 @@
  * SCENE: { "seconds": 20, "cues": [{ "at": 1, "mood": "listening" }, { "at": 4, "say": "/abs/voice.wav", "text": "Hello!" }], "sounds": [{ "at": 0, "file": "...", "volume": 0.5 }] }
  */
 import { chromium } from "playwright-core";
-import { mkdirSync, readdirSync, rmSync } from "node:fs";
+import { mkdirSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
+import { chrome, soft } from "./browser";
 
 const [out, file, from = "0", to] = process.argv.slice(2), scene = await Bun.file(file).json(), size = Number(process.env.SIZE ?? 1), workers = Number(process.env.WORKERS ?? 8);
-const first = Math.round(Number(from) * 60), last = Math.round(Number(to ?? scene.seconds) * 60), work = `${homedir()}/.cache/benny-film-${process.pid}`, cache = `${homedir()}/.cache/ms-playwright`;
-const chrome = process.env.CHROME ?? `${cache}/${readdirSync(cache).find((d) => d.startsWith("chromium_headless_shell"))}/chrome-headless-shell-linux64/chrome-headless-shell`;
+const first = Math.round(Number(from) * 60), last = Math.round(Number(to ?? scene.seconds) * 60), work = `${homedir()}/.cache/benny-film-${process.pid}`;
 mkdirSync(work, { recursive: true });
 const sounds: { at: number; file: string; volume?: number }[] = [...(scene.sounds ?? []), ...scene.cues.filter((c: { say?: string }) => c.say).map((c: { at: number; say: string }) => ({ at: c.at, file: c.say }))];
 const files = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: (r) => new Response(Bun.file(decodeURIComponent(new URL(r.url).pathname)), { headers: { "access-control-allow-origin": "*" } }) });
 const server = await createServer({ root: fileURLToPath(new URL("..", import.meta.url)), logLevel: "error", cacheDir: `node_modules/.vite-film-${process.pid}`, optimizeDeps: { noDiscovery: true }, server: { host: "127.0.0.1", port: 5400 + (process.pid % 90), hmr: false } });
 await server.listen();
-const browser = await chromium.launch({ executablePath: chrome, args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
+const browser = await chromium.launch({ executablePath: chrome, args: soft });
 const cues = scene.cues.map((c: { say?: string }) => (c.say ? { ...c, say: `http://127.0.0.1:${files.port}${c.say}` } : c)), began = performance.now(); let done = 0;
 try {
   await Promise.all(Array.from({ length: workers }, async (_, w) => {

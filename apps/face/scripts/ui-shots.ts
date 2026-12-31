@@ -6,7 +6,7 @@
  */
 import { chromium, type Page } from "playwright-core";
 import { mkdir, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
+import { chrome } from "./browser";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 
@@ -23,7 +23,7 @@ const server = await createServer({
 });
 await server.listen();
 const browser = await chromium.launch({
-  executablePath: process.env.CHROME ?? `${homedir()}/Library/Caches/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-mac-arm64/chrome-headless-shell`,
+  executablePath: chrome,
 });
 
 /** Runs in the page. Returns what is wrong with the layout. */

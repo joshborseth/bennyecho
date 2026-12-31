@@ -1,14 +1,15 @@
 /**
  * Runs the page against a running hub and says things to it, with a picture after each answer.
- * Usage, after scripts/hub-dev.sh at the root: bun scripts/talk.ts <folder> "what time is it" ["set a timer..." ...]
+ * Usage, after scripts/hub-dev.sh at the root and `bun run dev` here: bun scripts/talk.ts <folder> "what time is it" ["set a timer..." ...]
+ * PAGE names another page, such as "http://127.0.0.1:5199/?hub=ws://127.0.0.1:5210&token=...".
  */
 import { chromium } from "playwright-core";
-import { homedir } from "node:os";
+import { chrome, drawing } from "./browser";
 
 const [out, ...lines] = process.argv.slice(2);
 const browser = await chromium.launch({
-  executablePath: process.env.CHROME ?? `${homedir()}/Library/Caches/ms-playwright/chromium-1234/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing`,
-  args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist", "--autoplay-policy=no-user-gesture-required", "--disable-audio-output"],
+  executablePath: chrome,
+  args: [...drawing, "--autoplay-policy=no-user-gesture-required", "--disable-audio-output"],
 });
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
 page.on("console", (m) => { if (["error", "warning"].includes(m.type())) console.log("page:", m.text().slice(0, 400)); });
@@ -27,8 +28,8 @@ await page.waitForFunction(() => (window as any).link?.online, undefined, { time
 for (const [i, line] of lines.entries()) {
   const from = await page.evaluate(() => (window as any).heard.length), t = Date.now();
   await page.evaluate((text) => (window as any).ask(text), line);
-  await page.waitForFunction((n) => (window as any).heard.slice(n).some((m: string) => m.includes('"type":"say"')), from, { timeout: 30000 }).catch(() => console.log("no answer"));
-  console.log(`\n> ${line}   (${Date.now() - t} ms to his first sentence)`);
+  await page.waitForFunction((n) => (window as any).heard.slice(n).some((m: string) => m.includes('"type":"say"') || m.includes('"type":"sound"')), from, { timeout: 30000 }).catch(() => console.log("no answer"));
+  console.log(`\n> ${line}   (${Date.now() - t} ms to his first sentence or sound)`);
   await page.waitForTimeout(500);
   await page.screenshot({ path: `${out}/talk-${i}.png` });
   await page.waitForFunction(() => !(window as any).speaker.speaking, undefined, { timeout: 40000 });

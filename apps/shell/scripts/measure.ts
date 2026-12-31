@@ -84,7 +84,8 @@ const probe = `(() => {
       return { fps: +(times.length / s).toFixed(1), ticks: +(ticks / s).toFixed(1), target, slow: gaps.filter((g) => g > 1500 / target).length, frames: times.length, over50: gaps.filter((g) => g > 50).length, median: at(gaps, .5), p95: at(gaps, .95), longest: at(gaps, 1), script: mean(script), script95: at(script, .95), gpu: mean(gpu), gpu95: at(gpu, .95), own: benny.fps, mood: benny.mood };
     },
     size(k) { canvas.width = full[0] * k; canvas.height = full[1] * k; },
-    mood(m) { clearInterval(this.mouth); life.update = m ? () => {} : update; if (m) { benny.setMood(m); if (m === "talking") this.mouth = setInterval(() => benny.setVoice(.3 + .35 * Math.abs(Math.sin(performance.now() / 95))), 33); else benny.setVoice(0); } },
+    /** "talking": he keeps saying a sentence, without sound, so his face and paws act as they do in an answer. */
+    mood(m) { clearInterval(this.mouth); speaker.stop(); life.update = m ? () => {} : update; if (m === "talking") { benny.setMood(m); const talk = () => { if (!speaker.speaking) speaker.say("measure", "It is three degrees and snowing outside, so take the big coat.", false, null); }; talk(); this.mouth = setInterval(talk, 200); } else if (m) benny.setMood(m); },
     /** Nothing but an empty WebGL picture and the page around it: what the WebView itself costs. */
     empty() { window.requestAnimationFrame = () => 0; let n = 0; times = []; const c = (t) => { if (!this.off) raf(c); gl.clearColor(n++ % 2 / 50, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); times.push(t); ticks++; }; raf(c); },
   };
@@ -118,7 +119,8 @@ if (import.meta.main) {
   }
 
   await echo.js(`bennyProbe.mood("idle")`);
-  await run("idle", 30, +seconds);
+  // Memory is read once, after talking: on some WebViews asking for it ends the page's process.
+  await run("idle", 60, +seconds, false);
   await echo.js(`bennyProbe.mood("talking")`);
   await run("talking", 60, +seconds);
   if (why) {
@@ -126,7 +128,7 @@ if (import.meta.main) {
     await echo.js(`bennyProbe.size(1); bennyProbe.mood("idle"); bennyProbe.empty()`);
     await run("no Benny, an empty WebGL picture: the cost of the WebView itself", 60, 7, false);
   }
-  await echo.js("setTimeout(() => location.reload(), 50); 1");
+  await Promise.race([echo.js("setTimeout(() => location.reload(), 50); 1"), sleep(2000)]);
   await echo.close();
   process.exit(0);
 }

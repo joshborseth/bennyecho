@@ -1,6 +1,6 @@
 """pack.py OUT_DIR   Takes Benny's cut drawings (parts.npz, wave.npz, ...) and packs them for the page: one picture per layer, and one mesh per layer.
 
-The page bends them live, see src/benny/sit.ts. OUT_DIR is apps/face/public/benny, which git ignores: the drawings stay private.
+The page bends them live, see src/benny/gold.ts and keys.ts. OUT_DIR is apps/face/public/benny, which git ignores: the drawings stay private.
 Coordinates are pixels of the drawing he comes from ("drawing px"); the pictures have S of them per pixel."""
 import json, os, sys
 import cv2, numpy as np

@@ -4,12 +4,15 @@ set -euo pipefail
 
 here=$(cd "$(dirname "$0")/.." && pwd)
 app=com.benny.os
-old=com.benny.echo/.MainActivity
 model=vosk-model-small-en-us-0.15
 model_sum=30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498
 
-export JAVA_HOME=${JAVA_HOME:-/opt/homebrew/opt/openjdk@21}
-export ANDROID_HOME=${ANDROID_HOME:-/opt/homebrew/share/android-commandlinetools}
+# Homebrew's places on a Mac, the usual ones on Linux. Set either yourself to use another.
+[[ -n ${JAVA_HOME:-} || ! -d /opt/homebrew/opt/openjdk@21 ]] || export JAVA_HOME=/opt/homebrew/opt/openjdk@21
+for sdk in /opt/homebrew/share/android-commandlinetools "$HOME/Android/Sdk" "$HOME/Library/Android/sdk"; do
+  [[ -n ${ANDROID_HOME:-} || ! -d $sdk ]] || export ANDROID_HOME=$sdk
+done
+PATH=$PATH:${ANDROID_HOME:-}/platform-tools
 serial=${ECHO_SERIAL:-}
 kind=release
 
@@ -29,7 +32,7 @@ need_free() {
   fi
 }
 
-front() { echo_ shell dumpsys activity activities | sed -n 's/.*mResumedActivity.* \([^ ]*\/[^ ]*\) .*/\1/p' | head -1; }
+front() { echo_ shell dumpsys activity activities | sed -n 's/.*ResumedActivity.* \([^ ]*\/[^ ]*\) .*/\1/p' | head -1; }
 
 get_model() {
   [[ -f $here/.model/$model/am/final.mdl ]] && return
@@ -91,7 +94,6 @@ usage: scripts/echo.sh [--debug] <command>
   install       put it on the Echo and allow it to use the microphone
   run           show it, over whatever is there now
   stop          close it, so what was there before comes back
-  restore       close it and bring the old Benny (com.benny.echo) to the front
   shot <file>   save a screenshot
   perf [secs]   frames per second, processor and memory (20 seconds)
   measure [secs] [--why] [--shot <file>]
@@ -119,7 +121,6 @@ case $command in
     echo_ shell "pm grant $app android.permission.RECORD_AUDIO; am force-stop $app" ;;
   run) need_echo; need_free; echo "was in front: $(front)"; echo_ shell am start -W -n $app/.MainActivity | grep -E 'Status|TotalTime|Error' ;;
   stop) need_echo; echo_ shell am force-stop $app; sleep 1; echo "now in front: $(front)" ;;
-  restore) need_echo; need_free; echo_ shell "am force-stop $app; am start -n $old" >/dev/null; sleep 1; echo "now in front: $(front)" ;;
   shot) [[ -n ${1:-} ]] || die "usage: echo.sh shot <file>"; need_echo; echo_ exec-out screencap -p >"$1"; echo "$1" ;;
   perf) need_echo; perf "$@" ;;
   measure)

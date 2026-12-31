@@ -1,15 +1,13 @@
 /** Pictures of single poses, side by side. Usage: bun scripts/lab.ts OUT.png '[{"yaw":10}, ...]' [columns] [x y width height] */
 import { chromium } from "playwright-core";
-import { readdirSync } from "node:fs";
-import { homedir } from "node:os";
+import { chrome, soft } from "./browser";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 
-const [out, poses, columns = "4", x = "330", y = "0", w = "620", h = "800", scale = "0.6"] = process.argv.slice(2), cache = `${homedir()}/.cache/ms-playwright`;
-const chrome = process.env.CHROME ?? `${cache}/${readdirSync(cache).find((d) => d.startsWith("chromium_headless_shell"))}/chrome-headless-shell-linux64/chrome-headless-shell`;
+const [out, poses, columns = "4", x = "330", y = "0", w = "620", h = "800", scale = "0.6"] = process.argv.slice(2);
 const server = await createServer({ root: fileURLToPath(new URL("..", import.meta.url)), logLevel: "error", cacheDir: "node_modules/.vite-lab", server: { host: "127.0.0.1", port: 5310, hmr: false } });
 await server.listen();
-const browser = await chromium.launch({ executablePath: chrome, args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
+const browser = await chromium.launch({ executablePath: chrome, args: soft });
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   page.on("console", (m) => console.log(m.text().slice(0, 900))); page.on("pageerror", (e) => console.log(String(e.stack).slice(0, 900)));

@@ -40,6 +40,10 @@ android {
     buildFeatures { buildConfig = true }
 
     buildTypes {
+        debug {
+            // So the debug build also runs in an emulator on an ordinary computer.
+            ndk { abiFilters += "x86_64" }
+        }
         release {
             // Installed straight onto one Echo, never published, so this Mac's debug key is enough.
             signingConfig = signingConfigs.getByName("debug")

@@ -8,16 +8,16 @@
  *   { "at": 4, "say": "voice.wav", "text": "Hello!", "last": true }, { "at": 6, "run": "life.stir()" } ], "sounds": [{ "at": 0, "file": "music.wav", "volume": 0.3 }] }
  */
 import { chromium } from "playwright-core";
-import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
+import { chrome, drawing } from "./browser";
 
 interface Event { at: number; hub?: object; device?: object; say?: string; text?: string; last?: boolean; speak?: number; file?: string; run?: string }
 const [out, file, from = "0", to] = process.argv.slice(2), scene = (await Bun.file(file).json()) as { seconds: number; at?: string; seed?: number; query?: string; events: Event[]; sounds?: { at: number; file: string; volume?: number }[] };
-const workers = Number(process.env.WORKERS ?? 5), every = Number(process.env.EVERY ?? 1), first = Math.round(Number(from) * 60), last = Math.round(Number(to ?? scene.seconds) * 60), work = `${homedir()}/.cache/benny-film-${process.pid}`, cache = `${homedir()}/.cache/ms-playwright`;
-const chrome = process.env.CHROME ?? `${cache}/${readdirSync(cache).find((d) => d.startsWith("chromium_headless_shell"))}/chrome-headless-shell-linux64/chrome-headless-shell`;
+const workers = Number(process.env.WORKERS ?? 5), every = Number(process.env.EVERY ?? 1), first = Math.round(Number(from) * 60), last = Math.round(Number(to ?? scene.seconds) * 60), work = `${homedir()}/.cache/benny-film-${process.pid}`;
 mkdirSync(work, { recursive: true });
 // Sound files are named from the folder of the scene.
 const beside = (path: string) => resolve(dirname(file), path);
@@ -62,7 +62,7 @@ const files = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: (r) => new Resp
 const server = await createServer({ root: fileURLToPath(new URL("..", import.meta.url)), logLevel: "error", cacheDir: `node_modules/.vite-film-${process.pid}`, optimizeDeps: { noDiscovery: true }, server: { host: "127.0.0.1", port: 5500 + (process.pid % 90), hmr: false } });
 await server.listen();
 // A browser for each worker: pages of one browser wait for each other when they paint.
-const browsers = await Promise.all(Array.from({ length: workers }, () => chromium.launch({ executablePath: chrome, args: !process.env.SOFT ? ["--use-gl=angle", "--use-angle=gl-egl", "--ignore-gpu-blocklist"] : ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] }))), began = performance.now(); let done = 0;
+const browsers = await Promise.all(Array.from({ length: workers }, () => chromium.launch({ executablePath: chrome, args: drawing }))), began = performance.now(); let done = 0;
 try {
   await Promise.all(Array.from({ length: workers }, async (_, w) => {
     const page = await browsers[w].newPage({ viewport: { width: 1280, height: 800 } }), n = last - first, a = first + Math.floor((n * w) / workers), b = first + Math.floor((n * (w + 1)) / workers); let next = 0;

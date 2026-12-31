@@ -18,7 +18,7 @@ Benny is a real cat, and he lives on this screen. The Echo Show 8 (2nd gen, `ath
 4. **The microphone sends nothing until he hears his name or is tapped**, and the screen always shows when it is on.
 5. **One voice.** Benny speaks with Kokoro `am_fenrir`, a clear normal voice, with real meows and purrs as separate sounds.
 6. **Works without the hub.** Clock, timers and Benny himself keep going when the network is down, and he says so.
-7. **Light.** 30 frames per second on the Echo is the floor.
+7. **Light.** He is drawn 60 times a second, and 30 on the Echo is the floor.
 8. **Alive.** He is one drawing of the real cat that breathes, blinks and looks around. No toys, no games, and no moment that is completely still.
 
 ## Working on it
@@ -28,11 +28,12 @@ Benny is a real cat, and he lives on this screen. The Echo Show 8 (2nd gen, `ath
 - The hub tells the page its UTC offset, because the Echo's own time zone rules are out of date.
 - `ui.html` on the same server shows the interface with a made-up home behind it, so every button works without a hub. `ui.html?state=lights` opens one state; the arrow keys go through all of them.
 - `bun scripts/ui-shots.ts <folder>` in `apps/face` photographs every state and checks it: nothing is cut off or overlaps, buttons are at least 64 px, text has contrast 4.5. `bun scripts/ui-check.ts` taps through the main tasks.
-- Benny is one approved drawing of the real cat, plus seven more poses made from it. He is not a video: the page bends those drawings itself, 60 times a second, so his mouth follows the very sentence he is saying. [`apps/face/studio/puppet/pack.py`](../apps/face/studio/puppet/README.md) cuts the drawings up for that and writes `apps/face/public/benny/` (5 MB). Without that folder the page runs without him. The Blender cat (`apps/face/studio`) was the attempt before and is no longer used.
+- Benny is one approved drawing of the real cat, plus seven more poses made from it. He is not a video: the page bends those drawings itself, 60 times a second, so his mouth follows the very sentence he is saying. [`apps/face/studio/puppet/pack.py`](../apps/face/studio/puppet/README.md) cuts the drawings up for that and writes `apps/face/public/benny/` (5 MB). Without that folder the page runs without him.
 - `bun scripts/scene.ts OUT.mp4 scripts/scenes/conv.json` in `apps/face` films a whole conversation on the real page, with his voice; the scenes and their spoken lines are in `scripts/scenes`. `scripts/lab.ts` photographs single poses, `scripts/film.ts` films him alone.
 - To check a film: `scripts/pops.py FILM` lists the pictures where he jumps, and `scripts/strip.sh` lays pictures of it side by side. `bun scripts/speed.ts` measures how long the page takes for one picture.
 - Pictures of Benny, and everything made from them, stay out of git and off other services: `apps/face/public/benny*/` is ignored. A fresh checkout has no cat until those files are copied in.
-- Every Blender run, and every drawing, goes through `scripts/render-guard.sh`, on the Mac and on Josh's dev box. It runs one render at a time, waits for room, and stops the render before the machine runs out of memory. The dev box is shared with Josh's other projects, so it is only used when the guard says there is room.
+- Every new drawing goes through `scripts/render-guard.sh`, on the Mac and on Josh's dev box. It runs one at a time, waits for room, and stops the job before the machine runs out of memory. The dev box is shared with Josh's other projects, so it is only used when the guard says there is room.
+- The Echo app's debug build also runs in an Android emulator on an ordinary computer: see [`apps/shell`](../apps/shell/README.md).
 
 ## How he moves
 
