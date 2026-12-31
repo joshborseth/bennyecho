@@ -1,0 +1,289 @@
+{
+"seconds": 32.9,
+"at": "2026-12-26T18:24:00",
+"query": "asleep",
+"events": [
+{
+"at": 0,
+"run": "life.touched = -1e9"
+},
+{
+"at": 2.4,
+"device": {
+"type": "wake"
+}
+},
+{
+"at": 2.4,
+"device": {
+"type": "listening",
+"on": true
+}
+},
+{
+"at": 3.15,
+"speak": 1.5
+},
+{
+"at": 3.42,
+"hub": {
+"type": "heard",
+"turn": "x",
+"text": "What's",
+"final": false
+}
+},
+{
+"at": 3.69,
+"hub": {
+"type": "heard",
+"turn": "x",
+"text": "What's the",
+"final": false
+}
+},
+{
+"at": 3.96,
+"hub": {
+"type": "heard",
+"turn": "x",
+"text": "What's the weather",
+"final": false
+}
+},
+{
+"at": 4.23,
+"hub": {
+"type": "heard",
+"turn": "x",
+"text": "What's the weather like",
+"final": false
+}
+},
+{
+"at": 4.85,
+"hub": {
+"type": "heard",
+"turn": "x",
+"text": "What's the weather like today?",
+"final": true
+}
+},
+{
+"at": 5.15,
+"device": {
+"type": "listening",
+"on": false
+}
+},
+{
+"at": 5.17,
+"hub": {
+"type": "mood",
+"mood": "thinking"
+}
+},
+{
+"at": 7.35,
+"hub": {
+"type": "mood",
+"mood": "idle"
+}
+},
+{
+"at": 7.35,
+"say": "voice/v2.wav",
+"text": "It's three degrees and snowing in Vancouver. You might want the big coat today!"
+},
+{
+"at": 13.6,
+"device": {
+"type": "wake"
+}
+},
+{
+"at": 13.6,
+"device": {
+"type": "listening",
+"on": true
+}
+},
+{
+"at": 14.35,
+"speak": 1.77
+},
+{
+"at": 14.62,
+"hub": {
+"type": "heard",
+"turn": "x",
+"text": "Set",
+"final": false
+}
+},
+{
+"at": 14.89,
+"hub": {
+"type": "heard",
+"turn": "x",
+"text": "Set a",
+"final": false
+}
+},
+{
+"at": 15.16,
+"hub": {
+"type": "heard",
+"turn": "x",
+"text": "Set a timer",
+"final": false
+}
+},
+{
+"at": 15.43,
+"hub": {
+"type": "heard",
+"turn": "x",
+"text": "Set a timer for",
+"final": false
+}
+},
+{
+"at": 15.7,
+"hub": {
+"type": "heard",
+"turn": "x",
+"text": "Set a timer for ten",
+"final": false
+}
+},
+{
+"at": 16.32,
+"hub": {
+"type": "heard",
+"turn": "x",
+"text": "Set a timer for ten minutes",
+"final": true
+}
+},
+{
+"at": 16.62,
+"device": {
+"type": "listening",
+"on": false
+}
+},
+{
+"at": 16.64,
+"hub": {
+"type": "mood",
+"mood": "thinking"
+}
+},
+{
+"at": 17.82,
+"hub": {
+"type": "mood",
+"mood": "idle"
+}
+},
+{
+"at": 17.82,
+"say": "voice/v5.wav",
+"text": "Sure! I'll set a timer for ten minutes."
+},
+{
+"at": 18.82,
+"hub": {
+"type": "timers",
+"timers": [
+{
+"id": "t1",
+"label": "",
+"startedAt": "2026-12-26T18:24:19",
+"endsAt": "2026-12-26T18:34:22"
+}
+]
+}
+},
+{
+"at": 21.62,
+"device": {
+"type": "wake"
+}
+},
+{
+"at": 21.62,
+"device": {
+"type": "listening",
+"on": true
+}
+},
+{
+"at": 22.37,
+"speak": 1.23
+},
+{
+"at": 22.64,
+"hub": {
+"type": "heard",
+"turn": "x",
+"text": "Do",
+"final": false
+}
+},
+{
+"at": 22.91,
+"hub": {
+"type": "heard",
+"turn": "x",
+"text": "Do you",
+"final": false
+}
+},
+{
+"at": 23.18,
+"hub": {
+"type": "heard",
+"turn": "x",
+"text": "Do you love",
+"final": false
+}
+},
+{
+"at": 23.8,
+"hub": {
+"type": "heard",
+"turn": "x",
+"text": "Do you love me?",
+"final": true
+}
+},
+{
+"at": 24.1,
+"device": {
+"type": "listening",
+"on": false
+}
+},
+{
+"at": 24.12,
+"hub": {
+"type": "mood",
+"mood": "thinking"
+}
+},
+{
+"at": 25.6,
+"hub": {
+"type": "mood",
+"mood": "idle"
+}
+},
+{
+"at": 25.6,
+"say": "voice/v10.wav",
+"text": "Of course I love you. You're the one with the treats!"
+}
+]
+}

@@ -1,6 +1,6 @@
 /** Uses the interface like a hand would, on the demo page, and checks that each thing really happens. Usage: bun scripts/ui-check.ts */
 import { chromium, type Page } from "playwright-core";
-import { homedir } from "node:os";
+import { chrome } from "./browser";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 
@@ -9,7 +9,7 @@ const server = await createServer({
   server: { host: "127.0.0.1", port: 5297, strictPort: true, hmr: false },
 });
 await server.listen();
-const browser = await chromium.launch({ executablePath: process.env.CHROME ?? `${homedir()}/Library/Caches/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-mac-arm64/chrome-headless-shell` });
+const browser = await chromium.launch({ executablePath: chrome });
 
 type Sent = { type: string; do?: Record<string, unknown> } & Record<string, unknown>;
 interface Hand { page: Page; sent: Sent[]; press(label: string): Promise<void>; see(text: string | RegExp): Promise<void>; gone(text: string | RegExp): Promise<void>; expect(what: boolean, why: string): void }

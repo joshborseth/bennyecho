@@ -8,7 +8,7 @@ scripts/echo.sh build      # bundles apps/face/dist, or a placeholder if it has 
 scripts/echo.sh install
 scripts/echo.sh run        # over whatever is on the screen
 scripts/echo.sh stop       # and whatever was there before comes back
-scripts/echo.sh            # the rest: shot, perf, logs, restore, test, wakes
+scripts/echo.sh            # the rest: shot, perf, measure, logs, test, wakes
 ```
 
 Needs JDK 21 and Homebrew's `android-commandlinetools` with `platforms/android-36` and
@@ -94,3 +94,27 @@ still wakes him.
   dying within a minute.
 - **Debug build** (`echo.sh --debug`): can also play a WAV file into the running app in place of the
   microphone, and count wakes on the Echo itself (`echo.sh wakes`). The release build has neither.
+
+## Without an Echo
+
+The debug build also runs in an Android emulator on an ordinary computer, without a window. Checked on
+2026-12-31 with Android 14, the Echo's screen size and its 2 GB:
+
+```
+sdkmanager "system-images;android-34;default;x86_64"
+avdmanager create avd -n benny-echo -k "system-images;android-34;default;x86_64"
+# in the new benny-echo.avd/config.ini: hw.lcd.width=1280, hw.lcd.height=800, hw.lcd.density=160, hw.ramSize=2048
+emulator -avd benny-echo -no-window -no-audio -gpu swiftshader_indirect &
+export ECHO_SERIAL=emulator-5554
+scripts/echo.sh --debug install && scripts/echo.sh run
+```
+
+- A hub on the same computer is `10.0.2.2:5210` from inside the emulator.
+- There is no microphone, so say things to him from a file (16 kHz mono WAV, for example from `apps/voice`):
+  `adb push hey.wav /data/local/tmp/`, then
+  `adb shell am broadcast -n com.benny.os/.PlayFileReceiver -e file /data/local/tmp/hey.wav`.
+  After the first one, leave the app and open it again once, so that it changes from the microphone to files.
+- `echo.sh shot`, `perf` and `measure` work there too. The speed says nothing about the Echo: there is no
+  graphics chip, and the processor is another one.
+- The Android 17 image with 16 KB pages (`android-37.1`) did not work without a window: Android's own display
+  service stops whenever the screen is read back.

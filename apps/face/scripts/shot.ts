@@ -1,11 +1,11 @@
 /** Screenshots of the running page. Usage: bun scripts/shot.ts <folder> name=query [name=query ...] */
 import { chromium } from "playwright-core";
-import { homedir } from "node:os";
+import { chrome, drawing } from "./browser";
 
 const [out, ...jobs] = process.argv.slice(2);
 const browser = await chromium.launch({
-  executablePath: process.env.CHROME ?? `${homedir()}/Library/Caches/ms-playwright/chromium-1234/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing`,
-  args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist", "--autoplay-policy=no-user-gesture-required"],
+  executablePath: chrome,
+  args: [...drawing, "--autoplay-policy=no-user-gesture-required"],
 });
 await Promise.all(jobs.map(async (job) => {
   const [name, ...rest] = job.split("=");

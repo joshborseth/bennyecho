@@ -18,7 +18,7 @@ Benny is a real cat, and he lives on this screen. The Echo Show 8 (2nd gen, `ath
 4. **The microphone sends nothing until he hears his name or is tapped**, and the screen always shows when it is on.
 5. **One voice.** Benny speaks with Kokoro `am_fenrir`, a clear normal voice, with real meows and purrs as separate sounds.
 6. **Works without the hub.** Clock, timers and Benny himself keep going when the network is down, and he says so.
-7. **Light.** 30 frames per second on the Echo is the floor.
+7. **Light.** He is drawn 60 times a second, and 30 on the Echo is the floor.
 8. **Alive.** He is one drawing of the real cat that breathes, blinks and looks around. No toys, no games, and no moment that is completely still.
 
 ## Working on it
@@ -28,25 +28,40 @@ Benny is a real cat, and he lives on this screen. The Echo Show 8 (2nd gen, `ath
 - The hub tells the page its UTC offset, because the Echo's own time zone rules are out of date.
 - `ui.html` on the same server shows the interface with a made-up home behind it, so every button works without a hub. `ui.html?state=lights` opens one state; the arrow keys go through all of them.
 - `bun scripts/ui-shots.ts <folder>` in `apps/face` photographs every state and checks it: nothing is cut off or overlaps, buttons are at least 64 px, text has contrast 4.5. `bun scripts/ui-check.ts` taps through the main tasks.
-- Benny is one approved drawing of the real cat, animated in 2D by [`apps/face/studio/puppet`](../apps/face/studio/puppet/README.md) and played as short clips. The Blender cat next to it (`apps/face/studio`) was the attempt before and is no longer used. `src/benny/film.ts` plays the clips, `cat.ts` draws him and `roam.ts` decides where he goes. Until the clips are in `apps/face/public/benny/` the page runs without him.
+- Benny is one approved drawing of the real cat, plus seven more poses made from it. He is not a video: the page bends those drawings itself, 60 times a second, so his mouth follows the very sentence he is saying. [`apps/face/studio/puppet/pack.py`](../apps/face/studio/puppet/README.md) cuts the drawings up for that and writes `apps/face/public/benny/` (5 MB). Without that folder the page runs without him.
+- `bun scripts/scene.ts OUT.mp4 scripts/scenes/conv.json` in `apps/face` films a whole conversation on the real page, with his voice; the scenes and their spoken lines are in `scripts/scenes`. `scripts/lab.ts` photographs single poses, `scripts/film.ts` films him alone.
+- To check a film: `scripts/pops.py FILM` lists the pictures where he jumps, and `scripts/strip.sh` lays pictures of it side by side. `bun scripts/speed.ts` measures how long the page takes for one picture.
 - Pictures of Benny, and everything made from them, stay out of git and off other services: `apps/face/public/benny*/` is ignored. A fresh checkout has no cat until those files are copied in.
-- Every Blender run, and every drawing, goes through `scripts/render-guard.sh`, on the Mac and on Josh's dev box. It runs one render at a time, waits for room, and stops the render before the machine runs out of memory. The dev box is shared with Josh's other projects, so it is only used when the guard says there is room.
+- Every new drawing goes through `scripts/render-guard.sh`, on the Mac and on Josh's dev box. It runs one at a time, waits for room, and stops the job before the machine runs out of memory. The dev box is shared with Josh's other projects, so it is only used when the guard says there is room.
+- The Echo app's debug build also runs in an Android emulator on an ordinary computer: see [`apps/shell`](../apps/shell/README.md).
 
-## Playing him on the Echo
+## How he moves
 
-Measured on the Echo on 2026-12-25 with `apps/shell/video-test/run.ts`, with stand-in clips of 1920x800 (800 color, 800 matte, 320 of mouth shapes):
+Everything is in `apps/face/src/benny`. Each picture goes through these, from top to bottom:
 
-| | |
+| File | Decides |
 | --- | --- |
-| H.264, 30 a second, hardware decoder | every picture shown, also with panels sliding over it |
-| Cost of clip and page | about 1.2 of 8 cores, 470 MB, 670 MB left free |
-| One WebCodecs queue, next clip after the end | no gap |
-| One WebCodecs queue, cut in the middle | the new clip shows after 43 ms |
-| Two `<video>` elements | 260 ms standing still at each change |
-| Decoder with nothing to wait for | 211 pictures a second |
-| `backdrop-filter: blur` over it | 20 a second, so never |
+| `cat.ts` | puts it together: one step in time, one picture |
+| `roam.ts` | where he goes: walking, leaping onto a tile, lying down, sleeping. Knows nothing about drawing |
+| `stance.ts` | how he gets from one pose to another. Poses form a map, so he wakes, sits up and then listens, and he can turn round halfway |
+| `actor.ts` | what his face and paws do: listening, thinking, talking, gestures, blinks, ears. Every value is a spring, so nothing starts or stops dead |
+| `voice.ts`, `reader.ts` | reads a sentence before it is played: mouth, stress, pauses, melody. In a worker, because it takes longer than one picture may take |
+| `puppet.ts` | which drawing is shown, and the change from one to the next: both are bent to the same shape while one takes over |
+| `gold.ts`, `keys.ts`, `bend.ts` | how the sitting drawing, and the others, bend |
+| `fur.ts` | fur, ears and tail come after him |
+| `paint.ts` | WebGL 2 |
 
-So: H.264 (Annex B, a key picture first, access unit delimiters) through one WebCodecs queue. The interface alone runs at 60 a second there.
+His face is always the live one from the approved drawing, also in the poses in which he lies down.
+
+Rules that keep it feeling like an animated film:
+
+- He never cuts. A new mood, a call or a touch in the middle of something changes where he is going, not where he is.
+- Eyes first, then head, then body. A line is acted from its sound (stress, pauses) and from its words (`toneOf`: a greeting, a joke, bad news).
+- His feet do not slide: a step moves him exactly as far as his legs go.
+
+**Speed.** One picture takes 2 ms on a desktop processor. Slowed down six times, in Chromium, it takes 11 to 14 ms and keeps 60 a second. This has not been measured on the Echo yet. If it is too slow there, fewer points in `pack.py` is the first thing to try.
+
+Measured on the Echo on 2026-12-25: the interface alone runs at 60 a second, H.264 clips played well but could only be cut, not blended, and `backdrop-filter: blur` runs at 20 a second, so never.
 
 ## Look
 

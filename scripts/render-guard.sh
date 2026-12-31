@@ -1,10 +1,10 @@
 #!/bin/bash
-# Runs Blender (or any heavy job) only when the machine has room, one at a time, and stops it before the machine gets into trouble.
+# Runs a heavy job, such as making a drawing, only when the machine has room, one at a time, and stops it before the machine gets into trouble.
 #
 #   scripts/render-guard.sh room            is there room now? prints why not. exit 0 yes, 1 no
 #   scripts/render-guard.sh run CMD ...     waits for room, then runs CMD gently. exit 75: stopped to protect the machine, run it again later
 #
-# Let the job skip frames that already exist (Blender: scene.render.use_overwrite = False), then stopping loses one frame at most.
+# Let the job skip what already exists, then stopping loses one piece of work at most.
 # START_MB and KEEP_MB: free memory needed to start, and below which the job is stopped. WAIT: longest wait for room, in seconds.
 # CAP_MB: the most memory the job may use.
 set -u

@@ -1,0 +1,3 @@
+{"seconds":16,"at":"2026-12-26T23:40:00","query":"here","events":[
+{"at":1,"device":{"type":"wake"}},{"at":1,"device":{"type":"listening","on":true}},{"at":1.4,"speak":1.2},{"at":2.5,"hub":{"type":"heard","turn":"x","text":"Good night, Benny","final":true}},{"at":2.8,"device":{"type":"listening","on":false}},{"at":2.85,"hub":{"type":"mood","mood":"thinking"}},
+{"at":3.6,"hub":{"type":"mood","mood":"idle"}},{"at":3.6,"say":"voice/v7.wav","text":"Good night, Josh. Sleep well."},{"at":6.5,"hub":{"type":"mood","mood":"sleepy"}}]}

@@ -46,11 +46,12 @@ export class Life {
       if (this.drag.distance < 70) return;
       this.drag.pet = true;
       this.petUntil = performance.now() + 3500;
+      this.benny.stroke({ x: e.clientX, y: e.clientY });
       void this.speaker.cat("purr", 4);
     });
-    const end = () => { if (this.drag && !this.drag.pet && this.drag.distance < 24) this.onTap(); this.drag = null; };
+    const end = () => { this.benny.stroke(null); if (this.drag && !this.drag.pet && this.drag.distance < 24) this.onTap(); this.drag = null; };
     window.addEventListener("pointerup", end);
-    window.addEventListener("pointercancel", () => { this.drag = null; });
+    window.addEventListener("pointercancel", () => { this.drag = null; this.benny.stroke(null); });
   }
 
   /** Someone is here. */
